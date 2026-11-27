@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { Modal, Button } from "react-bootstrap";
+import { forceCleanupModalBackdrops } from "./utils/modalCleanup";
+import Breadcrumb from "./components/Breadcrumb";
 
 const API_URL = process.env.REACT_APP_API_URL;
 
@@ -32,19 +34,24 @@ function Prenda() {
   const handleCloseModal = () => {
     setShowModal(false);
     setEditOp(null);
+    forceCleanupModalBackdrops();
   };
 
   const handleSave = () => {
+    // Al completar I, LI y PR se considera registrada la prenda: guardamos
+    // la fecha para que la vista de Operaciones muestre "Fecha prenda".
+    const payload = { ...editFields, fecha_prenda: new Date() };
     axios
-      .put(`${API_URL}/api/operaciones/${editOp.id}`, editFields)
+      .put(`${API_URL}/api/operaciones/${editOp.id}`, payload)
       .then((res) => {
         if (res.data.success) {
           setOperaciones((prev) =>
             prev.map((op) =>
-              op.id === editOp.id ? { ...op, ...editFields } : op
+              op.id === editOp.id ? { ...op, ...payload } : op
             )
           );
           setShowModal(false);
+          forceCleanupModalBackdrops();
         }
       })
       .catch((err) => console.error(err));
@@ -52,6 +59,11 @@ function Prenda() {
 
   return (
     <div className="content" style={{ padding: "7px" }}>
+      <Breadcrumb
+        parentLabel="Operaciones"
+        parentRoute="/dashboard/operaciones"
+        currentLabel="Prenda"
+      />
       <h1 style={{ marginBottom: 32, textAlign: "center" }}>
         Prenda
       </h1>

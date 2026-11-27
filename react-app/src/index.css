@@ -109,6 +109,186 @@ select {
     background-size: 1em;
 }
 
+.api-activation-page {
+    box-sizing: border-box;
+    min-height: 100vh;
+    width: 100%;
+    padding: 48px 20px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    background: #f3f6f5;
+    color: #172521;
+}
+
+.api-activation-panel {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 620px;
+    margin-top: 24px;
+    padding: 40px;
+    border: 1px solid #d5dfda;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 12px 36px rgba(22, 48, 39, 0.08);
+}
+
+.api-activation-panel h1,
+.api-activation-panel h2,
+.api-activation-copy,
+.api-activation-success p {
+    color: #172521 !important;
+    text-align: left;
+}
+
+.api-activation-panel h1 {
+    margin: 0 0 18px;
+    font-size: 30px;
+}
+
+.api-activation-panel h2 {
+    margin: 0 0 12px;
+    font-size: 21px;
+}
+
+.api-activation-eyebrow {
+    margin: 0 0 10px;
+    color: #258466;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.api-activation-copy,
+.api-activation-success p {
+    margin: 0 0 24px;
+    line-height: 1.6;
+}
+
+.api-activation-button {
+    width: auto !important;
+    min-height: 46px;
+    margin: 0 !important;
+    padding: 10px 20px !important;
+    border: 0;
+    border-radius: 6px !important;
+    background: #12392e !important;
+    color: #fff !important;
+    font-size: 16px !important;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.api-activation-button:hover {
+    background: #1b5946 !important;
+}
+
+.api-activation-error,
+.api-activation-success {
+    padding: 18px;
+    border-radius: 6px;
+}
+
+.api-activation-error {
+    border: 1px solid #e6b8b8;
+    background: #fff2f1;
+    color: #842b2b;
+}
+
+.api-activation-success {
+    border: 1px solid #b8d8c8;
+    background: #f0faf4;
+}
+
+.api-activation-guide {
+    margin-top: 28px;
+    padding-top: 24px;
+    border-top: 1px solid #dce5e0;
+}
+
+.api-activation-guide h2 {
+    margin-bottom: 12px;
+    color: #172521 !important;
+    font-size: 19px;
+}
+
+.api-activation-guide ol {
+    padding-left: 22px;
+    color: #263a33;
+    line-height: 1.6;
+}
+
+.api-activation-guide li {
+    margin-bottom: 6px;
+}
+
+.api-activation-guide pre {
+    overflow-x: auto;
+    margin: 14px 0;
+    padding: 14px;
+    border-radius: 6px;
+    background: #172521;
+    color: #f5fbf8;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.api-activation-guide pre code {
+    color: inherit;
+}
+
+.api-activation-guide p {
+    margin: 0 0 10px;
+    color: #263a33;
+    line-height: 1.5;
+}
+
+.api-activation-guide code {
+    color: #185b46;
+    overflow-wrap: anywhere;
+}
+
+.api-activation-guide .api-activation-flow {
+    margin-top: 14px;
+    color: #52635c;
+    font-size: 13px;
+}
+
+.api-activation-key-row {
+    display: flex;
+    gap: 8px;
+}
+
+.api-activation-key {
+    box-sizing: border-box;
+    min-width: 0;
+    flex: 1;
+    padding: 10px;
+    border: 1px solid #cbd6d1;
+    border-radius: 5px;
+    background: #fff;
+    color: #172521;
+    font-family: monospace !important;
+    font-size: 14px;
+}
+
+@media (max-width: 520px) {
+    .api-activation-page {
+        padding: 20px 14px;
+    }
+
+    .api-activation-panel {
+        margin-top: 12px;
+        padding: 26px 20px;
+    }
+
+    .api-activation-panel h1 {
+        font-size: 26px;
+    }
+}
+
 button {
     position: relative;
     text-align: center;
@@ -154,8 +334,8 @@ h2 {
     color: #333;
 }
 
-/* Estilos para el popup modal */
-.modal {
+/* Estilos para el popup manual de Cotizador. */
+.cotizador-modal-overlay {
     display: flex;
     justify-content: center;
     align-items: center;
@@ -169,12 +349,20 @@ h2 {
     background-color: rgba(0, 0, 0, 0.4);
 }
 
-.modal-content {
+.cotizador-modal-content {
     background-color: #fff;
     padding: 20px;
     border: 1px solid #888;
     max-width: 500px;
     border-radius: 8px;
+    text-align: center;
+}
+
+/* Look original de los Modal de react-bootstrap (antes venía de la regla global .modal-content). */
+.modal-content {
+    padding: 20px;
+    border: 1px solid #888;
+    max-width: 500px;
     text-align: center;
 }
 

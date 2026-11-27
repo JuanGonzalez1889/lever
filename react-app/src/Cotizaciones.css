@@ -29,3 +29,14 @@
         transform: translateY(-7px);
     }
 }
+
+.table-responsive {
+    overflow-x: auto;
+    max-height: 75vh;
+    -webkit-overflow-scrolling: touch;
+}
+
+body:not(.modal-open) .modal:not(.show) {
+    display: none !important;
+    pointer-events: none !important;
+}

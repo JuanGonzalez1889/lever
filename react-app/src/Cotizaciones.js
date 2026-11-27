@@ -7,6 +7,7 @@ import { CiSearch } from "react-icons/ci";
 import "./Cotizaciones.css";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
+import { forceCleanupModalBackdrops, setModalsOpenByState } from "./utils/modalCleanup";
 
 const API_URL = process.env.REACT_APP_API_URL;
 
@@ -28,6 +29,72 @@ function Cotizaciones() {
   const [showGenerarOp, setShowGenerarOp] = useState(false);
   const [montoOp, setMontoOp] = useState("");
   const [plazoOp, setPlazoOp] = useState("");
+  const [bancoOp, setBancoOp] = useState("");
+  const [montoBrutoOp, setMontoBrutoOp] = useState("");
+  const [montoAPagarOp, setMontoAPagarOp] = useState("");
+  const [selladoOp, setSelladoOp] = useState("");
+  const [habilitarSellado, setHabilitarSellado] = useState(false);
+  const [tasaOp, setTasaOp] = useState("");
+  const [tasaEditada, setTasaEditada] = useState(false);
+  const [productosBancos, setProductosBancos] = useState([]);
+  const [configBancosPlazos, setConfigBancosPlazos] = useState([]);
+
+  useEffect(() => {
+    axios
+      .get(`${API_URL}/api/productos_bancos`)
+      .then((res) => res.data.success && setProductosBancos(res.data.productos))
+      .catch((err) => console.error("Error productos_bancos:", err));
+    axios
+      .get(`${API_URL}/api/config-bancos-plazos`, { withCredentials: true })
+      .then((res) => res.data.success && setConfigBancosPlazos(res.data.config))
+      .catch((err) => console.error("Error config-bancos-plazos:", err));
+  }, []);
+
+  const exentoOp = cotizacionSeleccionada?.sellado === "exento";
+
+  // TNA del producto de la cotización: la del plazo ingresado, o la primera cargada.
+  useEffect(() => {
+    if (!showGenerarOp || !cotizacionSeleccionada || tasaEditada) return;
+    let congeladas = null;
+    try {
+      congeladas = cotizacionSeleccionada.tasas ? JSON.parse(cotizacionSeleccionada.tasas) : null;
+    } catch (e) {
+      console.error("[Cotizaciones] tasas inválidas", e);
+    }
+    if (congeladas && Object.keys(congeladas).length) {
+      const t = congeladas[plazoOp] ?? congeladas[Object.keys(congeladas)[0]];
+      console.log("[Cotizaciones] tasa congelada", { plazo: plazoOp, congeladas, t });
+      setTasaOp(t != null ? String(t) : "");
+      return;
+    }
+    // Cotizaciones antiguas sin tasas guardadas: usa la config actual.
+    const prod = productosBancos.find((p) => p.nombre === cotizacionSeleccionada.producto);
+    const cfgs = prod
+      ? configBancosPlazos.filter((c) => String(c.producto_banco_id) === String(prod.id))
+      : [];
+    const cfg = cfgs.find((c) => Number(c.plazo) === Number(plazoOp)) || cfgs[0];
+    console.log("[Cotizaciones] tasa", { producto: cotizacionSeleccionada.producto, plazo: plazoOp, cfg });
+    setTasaOp(cfg && cfg.tna != null ? String(cfg.tna) : "");
+  }, [showGenerarOp, cotizacionSeleccionada, plazoOp, productosBancos, configBancosPlazos, tasaEditada]);
+
+  // Bruto = neto + comisión c/IVA (21%) + sellado; misma base que calcularCreditoPrendario.
+  useEffect(() => {
+    if (!showGenerarOp || !cotizacionSeleccionada) return;
+    const neto = Number(montoOp);
+    if (!neto) {
+      setMontoBrutoOp("");
+      return;
+    }
+    const prod = productosBancos.find((p) => p.nombre === cotizacionSeleccionada.producto);
+    const cfg = prod
+      ? configBancosPlazos.find((c) => String(c.producto_banco_id) === String(prod.id))
+      : null;
+    const comision = (cfg && cfg.comision ? Number(cfg.comision) : 8) / 100;
+    const sellado = habilitarSellado ? Number(selladoOp) || 0 : 0;
+    const bruto = neto + neto * comision * 1.21 + sellado;
+    console.log("[Cotizaciones] bruto", { neto, comision, sellado, bruto, producto: cotizacionSeleccionada.producto });
+    setMontoBrutoOp(bruto.toFixed(2));
+  }, [montoOp, selladoOp, habilitarSellado, showGenerarOp, cotizacionSeleccionada, productosBancos, configBancosPlazos]);
 
   useEffect(() => {
     axios
@@ -38,7 +105,12 @@ function Cotizaciones() {
       .catch((err) => console.error("Error al cargar cotizaciones:", err));
   }, []);
 
+  useEffect(() => {
+    setModalsOpenByState(showModal || showGenerarOp);
+  }, [showModal, showGenerarOp]);
+
   const handleVerMas = (cotizacion) => {
+    console.log("[Cotizaciones] abrir detalle", cotizacion?.id);
     setCotizacionSeleccionada(cotizacion);
     setObservacionEditada(cotizacion.observaciones || "");
     setShowModal(true);
@@ -47,6 +119,7 @@ function Cotizaciones() {
   const handleClose = () => {
     setShowModal(false);
     setCotizacionSeleccionada(null);
+    forceCleanupModalBackdrops();
   };
 
   const handleRecotizar = () => {
@@ -58,18 +131,31 @@ function Cotizaciones() {
   };
   // Abrir modal de Generar OP
   const handleGenerarOp = () => {
+    console.log("[Cotizaciones] click Generar OP; seleccionada:", cotizacionSeleccionada?.id);
     if (cotizacionSeleccionada) {
       setMontoOp(cotizacionSeleccionada.monto || "");
       setPlazoOp("");
+      setBancoOp(cotizacionSeleccionada.banco || cotizacionSeleccionada.producto || "");
+      setMontoBrutoOp("");
+      setMontoAPagarOp("");
+      setSelladoOp("");
+      setHabilitarSellado(!exentoOp);
+      setTasaEditada(false);
       setShowGenerarOp(true);
     }
   };
 
   // Cerrar modal de Generar OP
   const handleCloseGenerarOp = () => {
+    console.log("[Cotizaciones] cerrar Generar OP");
     setShowGenerarOp(false);
     setMontoOp("");
     setPlazoOp("");
+    setBancoOp("");
+    setMontoBrutoOp("");
+    setMontoAPagarOp("");
+    setSelladoOp("");
+    forceCleanupModalBackdrops();
   };
 
   // Confirmar OP (por ahora solo muestra alert)
@@ -84,11 +170,21 @@ function Cotizaciones() {
         dni: cotizacionSeleccionada.cliente_dni,
         capital: montoOp,
         plazo: plazoOp,
+        banco: bancoOp,
+        agencia: cotizacionSeleccionada.agencia,
+        monto_bruto: montoBrutoOp,
+        monto_a_pagar: montoAPagarOp,
       });
 
       if (res.data.success) {
-        alert("Operación generada correctamente. Cod OP: " + res.data.id);
+        // Cerrar el modal antes del alert: un alert bloqueante durante la
+        // transición de cierre del Modal deja un .modal-backdrop huérfano
+        // que congela toda la pantalla hasta refrescar.
         setShowGenerarOp(false);
+        forceCleanupModalBackdrops();
+        setTimeout(() => {
+          alert("Operación generada correctamente. Cod OP: " + res.data.id);
+        }, 300);
       } else {
         alert("Error al generar la operación");
       }
@@ -468,7 +564,7 @@ function Cotizaciones() {
         </Table>
       </div>
       
-      <Modal show={showModal} onHide={handleClose} centered>
+      <Modal show={showModal} onHide={handleClose} centered animation={false}>
         <Modal.Header closeButton>
           <Modal.Title>Detalle de cotización</Modal.Title>
         </Modal.Header>
@@ -532,6 +628,9 @@ function Cotizaciones() {
               </p>
               <p>
                 <strong>Agencia:</strong> {cotizacionSeleccionada.agencia}
+              </p>
+              <p>
+                <strong>Banco:</strong> {cotizacionSeleccionada.banco}
               </p>
               <p>
                 <strong>Producto:</strong> {cotizacionSeleccionada.producto}
@@ -671,14 +770,14 @@ function Cotizaciones() {
       </Modal>
 
       {/* Modal de Generar OP */}
-      <Modal show={showGenerarOp} onHide={handleCloseGenerarOp} centered>
+      <Modal show={showGenerarOp} onHide={handleCloseGenerarOp} centered animation={false}>
         <Modal.Header closeButton>
           <Modal.Title>Confirmar operación</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div>
-              <label style={{ fontWeight: "bold" }}>Monto:</label>
+              <label style={{ fontWeight: "bold" }}>Monto neto:</label>
               <input
                 type="number"
                 className="form-control"
@@ -696,6 +795,67 @@ function Cotizaciones() {
                 onChange={(e) => setPlazoOp(e.target.value)}
                 style={{ marginTop: 6 }}
                 placeholder="Ingrese plazo en meses"
+              />
+            </div>
+            <div style={{ display: "flex", gap: 12 }}>
+              <div style={{ flex: 1 }}>
+                <label style={{ fontWeight: "bold" }}>Banco:</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={bancoOp}
+                  onChange={(e) => setBancoOp(e.target.value)}
+                  style={{ marginTop: 6, fontSize: 16, height: 38 }}
+                />
+              </div>
+              <div style={{ flex: 1 }}>
+                <label style={{ fontWeight: "bold" }}>Tasa (TNA %):</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  className="form-control"
+                  value={tasaOp}
+                  onChange={(e) => {
+                    setTasaEditada(true);
+                    setTasaOp(e.target.value);
+                  }}
+                  style={{ marginTop: 6, fontSize: 16, height: 38 }}
+                />
+              </div>
+            </div>
+            <div>
+              <label style={{ fontWeight: "bold" }}>Sellado:</label>
+              <input
+                type="number"
+                className="form-control"
+                value={habilitarSellado ? selladoOp : 0}
+                onChange={(e) => setSelladoOp(e.target.value)}
+                disabled={!habilitarSellado}
+                style={{ marginTop: 6 }}
+                placeholder="Ingrese monto del sellado"
+              />
+              <div style={{ marginTop: 6, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "flex-start", gap: 6 }}>
+                <input
+                  type="checkbox"
+                  id="habilitarSellado"
+                  checked={habilitarSellado}
+                  onChange={(e) => setHabilitarSellado(e.target.checked)}
+                  style={{ margin: 0, cursor: "pointer" }}
+                />
+                <label htmlFor="habilitarSellado" style={{ fontWeight: "normal", margin: 0, cursor: "pointer" }}>
+                  Habilitar sellado
+                </label>
+              </div>
+            </div>
+            <div>
+              <label style={{ fontWeight: "bold" }}>Monto bruto:</label>
+              <input
+                type="number"
+                className="form-control"
+                value={montoBrutoOp}
+                disabled
+                readOnly
+                style={{ marginTop: 6 }}
               />
             </div>
           </div>

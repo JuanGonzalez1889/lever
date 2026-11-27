@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
-import { Link, Route, Routes } from "react-router-dom";
+import { Link, Route, Routes, useNavigate } from "react-router-dom";
 import {
   Navbar,
   Nav,
@@ -10,7 +10,7 @@ import {
   Modal,
   Form,
 } from "react-bootstrap";
-import { FaTimes, FaFileInvoiceDollar, FaWarehouse } from "react-icons/fa";
+import { FaTimes, FaFileInvoiceDollar, FaWarehouse, FaPlug } from "react-icons/fa";
 import { CiBank } from "react-icons/ci";
 import { MdOutlineAttachMoney } from "react-icons/md";
 import { HiUsers } from "react-icons/hi2";
@@ -20,6 +20,7 @@ import {
   Briefcase,
   Book,
   BoxArrowRight,
+  List,
 } from "react-bootstrap-icons";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./Dashboard.css"; // Importar el archivo CSS personalizado
@@ -31,8 +32,12 @@ import Agencias from "./Agencias";
 import Cotizaciones from "./Cotizaciones";
 import Operaciones from "./Operaciones";
 import Prenda from "./Prenda";
+import Liquidacion from "./Liquidacion";
+import Pagos from "./Pagos";
+import { forceCleanupModalBackdrops } from "./utils/modalCleanup";
 import { FaRegCircleUser } from "react-icons/fa6";
 import Analytics from "./Analytics";
+import ApiExterna from "./ApiExterna";
 
 //const API_URL = "https://api.lever.com.ar" // para PRODUCCION
 
@@ -117,7 +122,6 @@ function Tablero() {
           key,
           nombre: prod.nombre,
           banco: prod.banco,
-          tipoCredito: prod.tipoCredito || prod.tipo_credito || "",
         }))
     : [];
   const selectedProductData = selectedProduct
@@ -196,14 +200,10 @@ function Tablero() {
       }
     });
 
-    // Clave destino (incluye tipo_credito para permitir nombres repetidos entre FIJA/UVA)
-    const tipoCreditoActual =
-      data.productos[selectedProduct]?.tipoCredito ||
-      data.productos[selectedProduct]?.tipo_credito ||
-      "";
+    // Clave destino
     const productKeyToSend =
       newProductName && newProductName !== selectedProduct
-        ? `${newProductName}__${data.productos[selectedProduct].segmento_id}__${data.productos[selectedProduct].banco}__${tipoCreditoActual}`
+        ? `${newProductName}__${data.productos[selectedProduct].segmento_id}__${data.productos[selectedProduct].banco}`
         : selectedProduct;
 
     // ✅ NORMALIZAR CATEGORÍAS
@@ -500,6 +500,7 @@ function Tablero() {
         { withCredentials: true },
       );
       setShowNewProductModal(false);
+      forceCleanupModalBackdrops();
       setNewProduct({
         nombre: "",
         minAFinanciar: "",
@@ -709,7 +710,7 @@ function Tablero() {
                   <option value="">-- Selecciona un producto --</option>
                   {productosFiltradesPorBanco.map((prod) => (
                     <option key={prod.key} value={prod.key}>
-                      {prod.tipoCredito ? `${prod.nombre} - ${prod.tipoCredito}` : prod.nombre}
+                      {prod.nombre}
                     </option>
                   ))}
                 </Form.Control>
@@ -1220,7 +1221,7 @@ function Tablero() {
         </div>
       </Form>
 
-      <Modal show={showModal} onHide={() => setShowModal(false)}>
+      <Modal show={showModal} onHide={() => { setShowModal(false); forceCleanupModalBackdrops(); }}>
         <Modal.Header closeButton>
           <Modal.Title>¡Cambios guardados exitosamente!</Modal.Title>
         </Modal.Header>
@@ -1228,7 +1229,7 @@ function Tablero() {
           <p>Los cambios han sido guardados correctamente.</p>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={() => setShowModal(false)}>
+          <Button variant="secondary" onClick={() => { setShowModal(false); forceCleanupModalBackdrops(); }}>
             Cerrar
           </Button>
         </Modal.Footer>
@@ -1237,7 +1238,7 @@ function Tablero() {
       {/* Modal para nuevo producto */}
       <Modal
         show={showNewProductModal}
-        onHide={() => setShowNewProductModal(false)}
+        onHide={() => { setShowNewProductModal(false); forceCleanupModalBackdrops(); }}
         size="lg"
       >
         <Modal.Header closeButton>
@@ -1585,11 +1586,61 @@ function Instructivos() {
   );
 }
 
+function DashboardHome() {
+  const navigate = useNavigate();
+  const usuario = sessionStorage.getItem("usuario") || "Usuario";
+  const rol = sessionStorage.getItem("rol") || "empleado";
+
+  const items = [
+    { label: "Tablero", route: "/dashboard/tablero", icon: <House size={28} /> },
+    { label: "Cotizar", route: "/dashboard/cotizar", icon: <Calculator size={28} /> },
+    { label: "Operaciones", route: "/dashboard/operaciones", icon: <Briefcase size={28} /> },
+    { label: "Cotizaciones", route: "/dashboard/cotizaciones", icon: <FaFileInvoiceDollar size={26} /> },
+    { label: "Usuarios Agencias", route: "/dashboard/usuarios-agencias", icon: <HiUsers size={28} /> },
+    ...(rol === "admin"
+      ? [
+          { label: "Configuración Productos", route: "/dashboard/config-bancos", icon: <MdOutlineAttachMoney size={28} /> },
+          { label: "Configuración Bancos", route: "/dashboard/bancos-tipo-credito", icon: <CiBank size={28} /> },
+          { label: "Agencias", route: "/dashboard/agencias", icon: <FaWarehouse size={26} /> },
+          { label: "Metricas", route: "/dashboard/analytics", icon: <FaWarehouse size={26} /> },
+          { label: "API Externa", route: "/dashboard/api-externa", icon: <FaPlug size={26} /> },
+        ]
+      : []),
+  ];
+
+  return (
+    <div style={{ padding: "20px" }}>
+      <h1 style={{ marginBottom: 32, textAlign: "center", color: "#fff" }}>
+        Bienvenido {usuario} a Lever
+      </h1>
+      <div className="dashboard-home-card-wrapper">
+        <div className="dashboard-home-card-header">MENÚ</div>
+        <div className="dashboard-home-card-body">
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              className="dashboard-home-card"
+              onClick={() => navigate(item.route)}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Dashboard() {
   const [usuario, setUsuario] = useState(
     sessionStorage.getItem("usuario") || "Usuario",
   );
   const [rol, setRol] = useState(sessionStorage.getItem("rol") || "empleado");
+  const [fotoPerfil, setFotoPerfil] = useState(
+    sessionStorage.getItem("fotoPerfil") || null,
+  );
   useEffect(() => {
     axios
       .get(`${API_URL}/api/check-session-admin`, { withCredentials: true })
@@ -1599,6 +1650,10 @@ function Dashboard() {
           setRol(response.data.user.rol);
           sessionStorage.setItem("usuario", response.data.user.username);
           sessionStorage.setItem("rol", response.data.user.rol);
+          if (response.data.user.foto_perfil) {
+            setFotoPerfil(response.data.user.foto_perfil);
+            sessionStorage.setItem("fotoPerfil", response.data.user.foto_perfil);
+          }
         } else {
           setUsuario("Usuario");
           setRol("empleado");
@@ -1609,6 +1664,41 @@ function Dashboard() {
         setRol("empleado");
       });
   }, []);
+  const handleFotoPerfilChange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        // Redimensionar/comprimir en el cliente: evita superar el
+        // max_allowed_packet de MySQL con fotos de alta resolución.
+        const maxSize = 300;
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        const base64 = canvas.toDataURL("image/jpeg", 0.8);
+
+        axios
+          .post(
+            `${API_URL}/api/perfil/foto`,
+            { foto_perfil: base64 },
+            { withCredentials: true },
+          )
+          .then((res) => {
+            if (res.data.success) {
+              setFotoPerfil(res.data.foto_perfil);
+              sessionStorage.setItem("fotoPerfil", res.data.foto_perfil);
+            }
+          })
+          .catch((err) => console.error("Error subiendo foto de perfil:", err));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
   const handleLogout = async () => {
     try {
       await axios.post(`${API_URL}/api/logout`, {}, { withCredentials: true });
@@ -1639,28 +1729,57 @@ function Dashboard() {
     if (window.innerWidth <= 768) setExpanded(false);
   };
 
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    sessionStorage.getItem("sidebarCollapsed") === "1",
+  );
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      sessionStorage.setItem("sidebarCollapsed", next ? "1" : "0");
+      return next;
+    });
+  };
+
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100vh" }}>
+      <button
+        type="button"
+        onClick={toggleSidebar}
+        title="Mostrar menú"
+        className={`sidebar-reopen-tab${sidebarCollapsed ? " sidebar-reopen-tab-visible" : ""}`}
+      >
+        <List size={20} />
+      </button>
       <Navbar
         bg="dark"
         variant="dark"
         expand="md"
         expanded={expanded}
         onToggle={setExpanded}
-        className="flex-column sidebar"
+        className={`flex-column sidebar${sidebarCollapsed ? " sidebar-collapsed" : ""}`}
       >
         <Container className="d-flex flex-column h-100">
-          <Navbar.Brand
-            href="/dashboard"
-            style={{
-              width: 120,
-              height: "auto",
-              display: "block",
-              margin: "0 auto",
-            }}
-          >
-            LEVER
-          </Navbar.Brand>
+          <div className="sidebar-brand-row">
+            <Navbar.Brand
+              href="/dashboard"
+              style={{
+                width: 120,
+                height: "auto",
+                display: "block",
+                margin: "0 auto",
+              }}
+            >
+              LEVER
+            </Navbar.Brand>
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              title="Ocultar menú"
+              className="sidebar-toggle-btn"
+            >
+              <List size={20} />
+            </button>
+          </div>
 
           <div
             className="sidebar-user"
@@ -1671,10 +1790,38 @@ function Dashboard() {
               paddingBottom: "67px",
             }}
           >
-            <FaRegCircleUser
-              size={38}
-              color="#fff"
-              style={{ marginBottom: 8 }}
+            <label
+              htmlFor="foto-perfil-input"
+              title="Cambiar foto de perfil"
+              style={{
+                cursor: "pointer",
+                marginBottom: 8,
+                width: 64,
+                height: 64,
+                borderRadius: "50%",
+                overflow: "hidden",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: "#1a2140",
+              }}
+            >
+              {fotoPerfil ? (
+                <img
+                  src={fotoPerfil}
+                  alt="Foto de perfil"
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              ) : (
+                <FaRegCircleUser size={38} color="#fff" />
+              )}
+            </label>
+            <input
+              id="foto-perfil-input"
+              type="file"
+              accept="image/*"
+              onChange={handleFotoPerfilChange}
+              style={{ display: "none" }}
             />
             <span
               style={{
@@ -1776,6 +1923,14 @@ function Dashboard() {
                     <FaWarehouse className="me-2" />
                     Metricas
                   </Nav.Link>
+                  <Nav.Link
+                    as={Link}
+                    to="/dashboard/api-externa"
+                    onClick={handleNavClick}
+                  >
+                    <FaPlug className="me-2" />
+                    API Externa
+                  </Nav.Link>
                 </>
               )}
               {/* Botón cerrar sesión dentro del menú */}
@@ -1797,13 +1952,16 @@ function Dashboard() {
           </Navbar.Collapse>
         </Container>
       </Navbar>
-      <div className="main-content">
+      <div className={`main-content${sidebarCollapsed ? " main-content-expanded" : ""}`}>
         <Routes>
+          <Route index element={<DashboardHome />} />
           <Route path="tablero" element={<Tablero />} />
           <Route path="cotizador" element={<Cotizador />} />{" "}
           <Route path="cotizar" element={<Cotizador />} />
           <Route path="operaciones" element={<Operaciones />} />
           <Route path="operaciones/prenda" element={<Prenda />} />
+          <Route path="operaciones/liquidacion" element={<Liquidacion />} />
+          <Route path="operaciones/pagos" element={<Pagos />} />
           <Route path="cotizaciones" element={<Cotizaciones />} />
           <Route path="instructivos" element={<Instructivos />} />
           <Route path="usuarios-agencias" element={<UsuariosAgencias />} />
@@ -1811,6 +1969,7 @@ function Dashboard() {
           <Route path="bancos-tipo-credito" element={<Bancos />} />
           <Route path="agencias" element={<Agencias />} />
           <Route path="analytics" element={<Analytics />} />
+          <Route path="api-externa" element={<ApiExterna />} />
         </Routes>
       </div>
     </div>

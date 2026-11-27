@@ -4,16 +4,37 @@ import {
   Route,
   Routes,
   Navigate,
+  useLocation,
 } from "react-router-dom";
 import Login from "./Login";
 import Dashboard from "./Dashboard";
 import FrancesSimulador from "./FrancesSimulador";
 import CuadroCredito from "./CuadroCredito";
 import Cotizador from "./Cotizador"; // Agrega el import arriba
+import ActivarApi from "./ActivarApi";
+import { forceCleanupModalBackdrops } from "./utils/modalCleanup";
 
 
 const API_URL = process.env.REACT_APP_API_URL; // Leer la URL desde .env
 console.log("API_URL (App):", API_URL); // Verificar que se está utilizando el .env
+
+// Si un alert()/confirm() bloqueante corta la transición de cierre de un
+// Modal de react-bootstrap, puede quedar un .modal-backdrop huérfano que
+// bloquea los clicks en toda la página. Lo limpiamos al cambiar de ruta y
+// periódicamente como red de seguridad, por si el cierre puntual no alcanza
+// a dispararla (ver utils/modalCleanup.js).
+function ModalBackdropCleanup() {
+  const location = useLocation();
+  useEffect(() => {
+    forceCleanupModalBackdrops();
+  }, [location]);
+  useEffect(() => {
+    const interval = setInterval(forceCleanupModalBackdrops, 1500);
+    return () => clearInterval(interval);
+  }, []);
+  return null;
+}
+
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -48,7 +69,8 @@ function App() {
 
   return (
     <Router>
-      {sessionExpired && (
+      <ModalBackdropCleanup />
+      {sessionExpired && window.location.pathname !== "/activar-api" && (
         <div
           style={{
             position: "fixed",
@@ -66,6 +88,8 @@ function App() {
         </div>
       )}
       <Routes>
+        <Route path="/activar-api" element={<ActivarApi />} />
+        <Route path="/admin/activar-api" element={<ActivarApi />} />
         <Route
           path="/login"
           element={
