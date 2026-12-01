@@ -82,8 +82,9 @@ function Cotizador() {
   const esBancoAginco = bancoNombreNormalized === "AGINCO";
   const esBancoSanCristobal = bancoNombreNormalized === "SANCRISTOBAL";
   const esBancoFiros = bancoNombreNormalized === "FIROS";
+  const esBancoMutual = bancoNombreNormalized.includes("MUTUAL");
   const esBancoSinIva =
-    esBancoAginco || esBancoSanCristobal || esBancoFiros;
+    esBancoAginco || esBancoSanCristobal || esBancoFiros || esBancoMutual;
 
   useEffect(() => {
     setMostrarOpciones(false);
@@ -643,8 +644,7 @@ function Cotizador() {
       ? 0
       : tipoPersona === "juridica" || tipoPersona === "JURIDICA" ? 0.105 : 0.21;
 
-    // IVA de comisión SIEMPRE 21% (independiente del flag, aplica a todos los bancos)
-    const ivaComision = 0.21;
+    const ivaComision = aplicaIVA ? 0.21 : 0;
 
     const capitalNetoRedondeado = Number(capitalNeto.toFixed(2));
     const comisionConIVA = capitalNetoRedondeado * comision * (1 + ivaComision);
