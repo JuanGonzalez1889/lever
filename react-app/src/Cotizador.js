@@ -85,6 +85,11 @@ function Cotizador() {
   const esBancoMutual = bancoNombreNormalized.includes("MUTUAL");
   const esBancoSinIva =
     esBancoAginco || esBancoSanCristobal || esBancoFiros || esBancoMutual;
+  const abonaSelladoProducto = !esBancoMutual && cobroSellado === "abona";
+  const exentoSelladoProducto = esBancoMutual || cobroSellado === "exento";
+  const estadoSelladoProducto = esBancoMutual
+    ? "exento"
+    : cobroSellado;
 
   useEffect(() => {
     setMostrarOpciones(false);
@@ -187,7 +192,7 @@ function Cotizador() {
       vehiculo_anio: year,
       vehiculo_precio: precio,
       persona: tipoPersona,
-      sellado: cobroSellado,
+      sellado: estadoSelladoProducto,
       fiador_nombre: usarFiador ? fiadorNombre : "",
       fiador_apellido: usarFiador ? fiadorApellido : "",
       fiador_dni: usarFiador ? fiadorDni : "",
@@ -204,7 +209,7 @@ function Cotizador() {
       !String(agencia).trim() ||
       !String(clienteSexo).trim() ||
       !String(tipoPersona).trim() ||
-      !String(cobroSellado).trim() ||
+      !String(estadoSelladoProducto).trim() ||
       !bancoSeleccionado ||
       !productoSeleccionado ||
       !String(capitalSolicitadoNeto).trim()
@@ -644,7 +649,7 @@ function Cotizador() {
       ? 0
       : tipoPersona === "juridica" || tipoPersona === "JURIDICA" ? 0.105 : 0.21;
 
-    const ivaComision = aplicaIVA ? 0.21 : 0;
+    const ivaComision = 0.21;
 
     const capitalNetoRedondeado = Number(capitalNeto.toFixed(2));
     const comisionConIVA = capitalNetoRedondeado * comision * (1 + ivaComision);
@@ -1096,8 +1101,8 @@ function Cotizador() {
         tna: tna,
         plazoMeses: p,
         tipoPersona: tipoPersona === "juridica" ? "JURIDICA" : "HUMANA",
-        abonaSellado: cobroSellado === "abona",
-        exento: cobroSellado === "exento",
+        abonaSellado: abonaSelladoProducto,
+        exento: exentoSelladoProducto,
         aplicaIVA: !esBancoSinIva,
       });
       const promedioCuotaConIVA = calcularPromedioCuotaConIVA({
@@ -1163,8 +1168,8 @@ function Cotizador() {
         tna: tna,
         plazoMeses: p,
         tipoPersona: tipoPersona === "juridica" ? "JURIDICA" : "HUMANA",
-        abonaSellado: cobroSellado === "abona",
-        exento: cobroSellado === "exento",
+        abonaSellado: abonaSelladoProducto,
+        exento: exentoSelladoProducto,
         aplicaIVA: !esBancoSinIva,
       });
       // Mostrar el monto bruto
@@ -1173,7 +1178,7 @@ function Cotizador() {
       doc.setTextColor(35, 35, 66);
       // Determinar texto de sellado según la pantalla
       let textoSellado = "Sellado: No Incluido";
-      if (cobroSellado === "abona") textoSellado = "Sellado: Incluido";
+      if (abonaSelladoProducto) textoSellado = "Sellado: Incluido";
       // Construir línea completa
       const textoMonto = `MONTO BRUTO: $ ${Math.round(Number(datos.capitalBruto)).toLocaleString("es-AR", { maximumFractionDigits: 0 })}`;
       const textoCompleto = `${textoMonto}  |  ${textoSellado}`;
@@ -1413,9 +1418,9 @@ function Cotizador() {
                 type="text"
                 className="form-control"
                 value={
-                  cobroSellado === "abona"
+                  abonaSelladoProducto
                     ? "Abona sellado"
-                    : cobroSellado === "exento"
+                    : exentoSelladoProducto
                       ? "Exento"
                       : ""
                 }
@@ -2469,8 +2474,8 @@ function Cotizador() {
                       plazoMeses: plazo,
                       tipoPersona:
                         tipoPersona === "juridica" ? "JURIDICA" : "HUMANA",
-                      abonaSellado: cobroSellado === "abona",
-                      exento: cobroSellado === "exento",
+                      abonaSellado: abonaSelladoProducto,
+                      exento: exentoSelladoProducto,
                       aplicaIVA: !esBancoSinIva,
                     });
                     return (
@@ -2524,8 +2529,8 @@ function Cotizador() {
                       plazoMeses: plazo,
                       tipoPersona:
                         tipoPersona === "juridica" ? "JURIDICA" : "HUMANA",
-                      abonaSellado: cobroSellado === "abona",
-                      exento: cobroSellado === "exento",
+                      abonaSellado: abonaSelladoProducto,
+                      exento: exentoSelladoProducto,
                       aplicaIVA: !esBancoSinIva,
                     });
                     return (
@@ -2583,8 +2588,8 @@ function Cotizador() {
                           plazoMeses: plazo,
                           tipoPersona:
                             tipoPersona === "juridica" ? "JURIDICA" : "HUMANA",
-                          abonaSellado: cobroSellado === "abona",
-                          exento: cobroSellado === "exento",
+                          abonaSellado: abonaSelladoProducto,
+                          exento: exentoSelladoProducto,
                           aplicaIVA: !esBancoSinIva,
                         });
                         return (
@@ -2646,8 +2651,8 @@ function Cotizador() {
                           plazoMeses: plazo,
                           tipoPersona:
                             tipoPersona === "juridica" ? "JURIDICA" : "HUMANA",
-                          abonaSellado: cobroSellado === "abona",
-                          exento: cobroSellado === "exento",
+                          abonaSellado: abonaSelladoProducto,
+                          exento: exentoSelladoProducto,
                           aplicaIVA: !esBancoSinIva,
                         });
                         return (
@@ -2709,8 +2714,8 @@ function Cotizador() {
                           plazoMeses: plazo,
                           tipoPersona:
                             tipoPersona === "juridica" ? "JURIDICA" : "HUMANA",
-                          abonaSellado: cobroSellado === "abona",
-                          exento: cobroSellado === "exento",
+                          abonaSellado: abonaSelladoProducto,
+                          exento: exentoSelladoProducto,
                           aplicaIVA: !esBancoSinIva,
                         });
 
@@ -2807,8 +2812,8 @@ function Cotizador() {
                       plazoMeses: plazo,
                       tipoPersona:
                         tipoPersona === "juridica" ? "JURIDICA" : "HUMANA",
-                      abonaSellado: cobroSellado === "abona",
-                      exento: cobroSellado === "exento",
+                      abonaSellado: abonaSelladoProducto,
+                      exento: exentoSelladoProducto,
                       aplicaIVA: !esBancoSinIva,
                     });
                     return (
@@ -2926,8 +2931,8 @@ function Cotizador() {
                       plazoMeses: plazo,
                       tipoPersona:
                         tipoPersona === "juridica" ? "JURIDICA" : "HUMANA",
-                      abonaSellado: cobroSellado === "abona",
-                      exento: cobroSellado === "exento",
+                      abonaSellado: abonaSelladoProducto,
+                      exento: exentoSelladoProducto,
                       aplicaIVA: !esBancoSinIva,
                     });
                     return (
@@ -2989,8 +2994,8 @@ function Cotizador() {
                       plazoMeses: plazo,
                       tipoPersona:
                         tipoPersona === "juridica" ? "JURIDICA" : "HUMANA",
-                      abonaSellado: cobroSellado === "abona",
-                      exento: cobroSellado === "exento",
+                      abonaSellado: abonaSelladoProducto,
+                      exento: exentoSelladoProducto,
                       aplicaIVA: !esBancoSinIva,
                     });
 
@@ -3056,8 +3061,8 @@ function Cotizador() {
                       plazoMeses: plazo,
                       tipoPersona:
                         tipoPersona === "juridica" ? "JURIDICA" : "HUMANA",
-                      abonaSellado: cobroSellado === "abona",
-                      exento: cobroSellado === "exento",
+                      abonaSellado: abonaSelladoProducto,
+                      exento: exentoSelladoProducto,
                       aplicaIVA: !esBancoSinIva,
                     });
                     return (
@@ -3111,8 +3116,8 @@ function Cotizador() {
                         plazoMeses: plazo,
                         tipoPersona:
                           tipoPersona === "juridica" ? "JURIDICA" : "HUMANA",
-                        abonaSellado: cobroSellado === "abona",
-                        exento: cobroSellado === "exento",
+                        abonaSellado: abonaSelladoProducto,
+                        exento: exentoSelladoProducto,
                         aplicaIVA: !esBancoSinIva,
                       });
                       return (
